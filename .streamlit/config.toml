@@ -1,0 +1,13 @@
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#1D4ED8"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F6FA"
+textColor = "#111827"
+borderColor = "#D1D5DB"
+baseRadius = "0.5rem"
+showWidgetBorder = true
+showSidebarBorder = true
