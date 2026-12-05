@@ -207,18 +207,6 @@ def init_db(db_path: Path | None = None) -> None:
                 reviewed_at TEXT DEFAULT ''
             );
 
-            CREATE TABLE IF NOT EXISTS email_notifications (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                recipient_email TEXT NOT NULL,
-                recipient_name TEXT NOT NULL DEFAULT '',
-                event_type TEXT NOT NULL,
-                target_code TEXT NOT NULL,
-                subject TEXT NOT NULL,
-                body TEXT NOT NULL,
-                delivery_status TEXT NOT NULL,
-                created_at TEXT NOT NULL
-            );
-
             CREATE TABLE IF NOT EXISTS audit_logs (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
                 actor TEXT NOT NULL,

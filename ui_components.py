@@ -7,6 +7,7 @@ import html
 import streamlit as st
 
 from backend import AuthError, ForbiddenError, login_account, register_account
+from i18n import LANG_CHOICES, get_app_language, t
 
 
 def _avatar_svg(role: str, size: int = 56) -> str:
@@ -48,6 +49,8 @@ def render_profile_card(user: dict) -> None:
     email = html.escape(str(user.get("email", "")))
     department = html.escape(str(user.get("department", "General")))
     role_emoji = "🛡️" if role == "Staff" else "🎓"
+    role_label = t("role_staff" if role == "Staff" else "role_student")
+    private_label = html.escape(t("private_session"))
     badge_bg = "#E0E7FF" if role == "Staff" else "#DBEAFE"
     badge_fg = "#312E81" if role == "Staff" else "#1E3A8A"
     svg = _avatar_svg(role, size=54)
@@ -61,11 +64,11 @@ def render_profile_card(user: dict) -> None:
         f'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{display_name}</div>'
         f'<div style="margin-top:4px;display:inline-block;padding:2px 8px;border-radius:999px;'
         f'font-size:0.74rem;font-weight:600;background:{badge_bg};color:{badge_fg};">'
-        f"{role_emoji} {html.escape(role)}</div>"
+        f"{role_emoji} {html.escape(role_label)}</div>"
         f'<div style="margin-top:5px;font-size:0.78rem;color:#475569;'
         f'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📧 {email}</div>'
         f'<div style="margin-top:2px;font-size:0.78rem;color:#475569;">🏛️ {department}</div>'
-        '<div style="margin-top:4px;font-size:0.72rem;color:#059669;font-weight:600;">🔒 Private API Session</div>'
+        f'<div style="margin-top:4px;font-size:0.72rem;color:#059669;font-weight:600;">{private_label}</div>'
         "</div>"
         "</div>"
     )
@@ -157,6 +160,13 @@ def _switch_auth_mode(mode_key: str, target_mode: str) -> None:
     st.session_state.pop("login_feedback", None)
 
 
+def _sync_auth_lang() -> None:
+    chosen = st.session_state.get("auth_lang_picker", "English")
+    st.session_state.preferred_language = chosen
+    st.session_state["lang_selector"] = chosen
+    st.session_state["chat_reply_lang"] = chosen
+
+
 def render_role_auth_portal(
     *,
     role: str,
@@ -170,16 +180,27 @@ def render_role_auth_portal(
     if mode_key not in st.session_state:
         st.session_state[mode_key] = "login"
 
+    active_lang = get_app_language()
+    role_label = t("role_staff" if role == "Staff" else "role_student", active_lang)
     role_emoji = "🛡️" if role == "Staff" else "🎓"
     reg_emoji = "📋" if role == "Staff" else "📝"
 
     _, center, _ = st.columns([1, 2.4, 1])
     with center:
+        st.radio(
+            "🌐",
+            LANG_CHOICES,
+            index=LANG_CHOICES.index(active_lang) if active_lang in LANG_CHOICES else 0,
+            horizontal=True,
+            label_visibility="collapsed",
+            key="auth_lang_picker",
+            on_change=_sync_auth_lang,
+        )
         if st.session_state[mode_key] == "login":
             _render_compact_auth_heading(
                 role,
-                f"{role_emoji} {role} Login",
-                f"Sign in to your {role.lower()} account",
+                f"{role_emoji} {t('nav_staff_login' if role == 'Staff' else 'nav_student_login', active_lang)}",
+                t("auth_login_sub", active_lang, role=role_label),
             )
             _render_auth_feedback()
 
@@ -187,18 +208,18 @@ def render_role_auth_portal(
             pw_key = f"{prefix}_login_password"
             with st.form(f"{prefix}_login_form", border=True):
                 st.text_input(
-                    "📧 Email or Username",
+                    t("auth_email", active_lang),
                     placeholder=email_placeholder,
                     key=email_key,
                 )
                 st.text_input(
-                    "🔒 Password",
+                    t("auth_pw", active_lang),
                     type="password",
-                    placeholder="Enter your password",
+                    placeholder=t("auth_pw_ph", active_lang),
                     key=pw_key,
                 )
                 st.form_submit_button(
-                    f"Sign In as {role}",
+                    t("auth_signin_btn", active_lang, role=role_label),
                     key=f"{prefix}_submit_login_btn",
                     type="primary",
                     icon=":material/login:",
@@ -208,7 +229,7 @@ def render_role_auth_portal(
                 )
 
             st.button(
-                f"{reg_emoji} New {role}? Register here",
+                f"{reg_emoji} {t('auth_go_reg', active_lang, role=role_label)}",
                 key=f"{prefix}_go_register_btn",
                 width="stretch",
                 on_click=_switch_auth_mode,
@@ -217,8 +238,8 @@ def render_role_auth_portal(
         else:
             _render_compact_auth_heading(
                 role,
-                f"{reg_emoji} {role} Registration",
-                f"Create a new {role.lower()} account",
+                f"{reg_emoji} {t('auth_reg_title', active_lang, role=role_label)}",
+                t("auth_reg_sub", active_lang, role=role_label),
             )
             _render_auth_feedback()
 
@@ -230,40 +251,40 @@ def render_role_auth_portal(
 
             with st.form(f"{prefix}_signup_form", border=True):
                 st.text_input(
-                    f"👤 {role} Full Name",
+                    t("auth_fullname", active_lang, role=role_label),
                     placeholder=name_placeholder,
                     key=reg_name_key,
                 )
                 c1, c2 = st.columns(2)
                 with c1:
                     st.text_input(
-                        "📧 Email or Username",
+                        t("auth_email", active_lang),
                         placeholder=email_placeholder,
                         key=reg_email_key,
                     )
                 with c2:
                     st.selectbox(
-                        "🏛️ Department / Office",
+                        t("auth_dept", active_lang),
                         departments,
                         key=reg_dept_key,
                     )
                 p1, p2 = st.columns(2)
                 with p1:
                     st.text_input(
-                        "🔒 Password (min. 6 characters)",
+                        t("auth_pw_min", active_lang),
                         type="password",
-                        placeholder="Create a password",
+                        placeholder=t("auth_pw_ph", active_lang),
                         key=reg_pw_key,
                     )
                 with p2:
                     st.text_input(
-                        "🔒 Confirm Password",
+                        t("auth_pw_confirm", active_lang),
                         type="password",
-                        placeholder="Re-enter password",
+                        placeholder=t("auth_pw_ph", active_lang),
                         key=reg_confirm_key,
                     )
                 st.form_submit_button(
-                    "Register & Sign In",
+                    t("auth_reg_submit", active_lang),
                     key=f"{prefix}_submit_signup_btn",
                     type="primary",
                     icon=":material/person_add:",
@@ -280,7 +301,7 @@ def render_role_auth_portal(
                 )
 
             st.button(
-                "🔐 Already registered? Back to Login",
+                t("auth_back_login", active_lang),
                 key=f"{prefix}_go_login_btn",
                 width="stretch",
                 on_click=_switch_auth_mode,

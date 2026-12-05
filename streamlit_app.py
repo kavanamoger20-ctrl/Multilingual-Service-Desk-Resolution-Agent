@@ -8,6 +8,7 @@ import streamlit as st
 
 from backend import ForbiddenError, authenticate_session, logout_account
 from db import init_db
+from i18n import LANG_CHOICES, get_app_language, t
 from ui_components import render_profile_card
 
 st.set_page_config(
@@ -32,8 +33,6 @@ if "api_key" not in st.session_state:
     st.session_state.api_key = ""
 if "current_user" not in st.session_state:
     st.session_state.current_user = None
-if "smtp_config" not in st.session_state:
-    st.session_state.smtp_config = {"host": "smtp.gmail.com", "port": "587", "user": "", "password": ""}
 
 
 def _sign_out() -> None:
@@ -42,6 +41,15 @@ def _sign_out() -> None:
     st.session_state.current_user = None
     st.session_state.chat_messages = []
     st.session_state.pop("login_feedback", None)
+
+
+def _sync_sidebar_lang() -> None:
+    chosen = st.session_state.get("lang_selector", "English")
+    st.session_state.preferred_language = chosen
+    st.session_state["chat_reply_lang"] = chosen
+    st.session_state["bon_lang"] = chosen
+    st.session_state["cert_download_lang"] = chosen
+    st.session_state["student_report_lang"] = chosen
 
 
 # Verify active session token against backend SQLite store
@@ -55,12 +63,14 @@ if st.session_state.api_key:
         st.session_state.current_user = None
         user = None
 
+active_lang = get_app_language()
+
 if user is not None:
     with st.sidebar:
-        st.subheader("👤 Account Profile")
+        st.subheader(t("sidebar_profile", active_lang))
         render_profile_card(user)
         st.button(
-            "Sign out",
+            t("sign_out", active_lang),
             icon=":material/logout:",
             width="stretch",
             key="sign_out_btn",
@@ -68,51 +78,38 @@ if user is not None:
         )
         st.divider()
 
-        st.subheader("⚙️ Formal Report & Certificate Language")
-        lang_options = ["English", "Kannada", "Kanglish"]
-        lang_idx = (
-            lang_options.index(st.session_state.preferred_language)
-            if st.session_state.preferred_language in lang_options
-            else 0
-        )
-        st.session_state.preferred_language = st.radio(
-            "🌐 Preferred language (Certificates & Reports)",
-            lang_options,
+        st.subheader(t("sidebar_lang_header", active_lang))
+        lang_idx = LANG_CHOICES.index(active_lang) if active_lang in LANG_CHOICES else 0
+        st.radio(
+            t("sidebar_lang_label", active_lang),
+            LANG_CHOICES,
             index=lang_idx,
             horizontal=True,
             key="lang_selector",
+            on_change=_sync_sidebar_lang,
         )
 
         if user["role"] == "Student":
-            with st.expander("🔑 Optional AI Key", expanded=False):
+            with st.expander(t("optional_ai_key", active_lang), expanded=False):
                 st.session_state.gemini_api_key = st.text_input(
-                    "Gemini API key (optional)",
+                    t("gemini_key_label", active_lang),
                     value=st.session_state.gemini_api_key,
                     type="password",
-                    placeholder="Leave blank for built-in FAQ matcher",
-                    help="Optional. Used only for grounded FAQ matching.",
+                    placeholder=t("gemini_key_ph", active_lang),
                     key="gemini_key_input",
                 )
-        else:
-            with st.expander("📧 Email Notification Settings (SMTP)", expanded=False):
-                st.caption("Optional: configure SMTP (e.g., Gmail App Password) to send live emails to students.")
-                smtp_cfg = st.session_state.smtp_config
-                smtp_cfg["host"] = st.text_input("SMTP Host", value=smtp_cfg.get("host", "smtp.gmail.com"), key="smtp_host_in")
-                smtp_cfg["port"] = st.text_input("SMTP Port", value=smtp_cfg.get("port", "587"), key="smtp_port_in")
-                smtp_cfg["user"] = st.text_input("Sender Email", value=smtp_cfg.get("user", ""), placeholder="college.helpdesk@gmail.com", key="smtp_user_in")
-                smtp_cfg["password"] = st.text_input("App Password", value=smtp_cfg.get("password", ""), type="password", key="smtp_pass_in")
 
 if user is None:
     pages = [
         st.Page(
             "app_pages/student_login.py",
-            title="Student Login",
+            title=t("nav_student_login", active_lang),
             icon="🎓",
             default=True,
         ),
         st.Page(
             "app_pages/staff_login.py",
-            title="Staff Login",
+            title=t("nav_staff_login", active_lang),
             icon="🛡️",
         ),
     ]
@@ -120,18 +117,18 @@ elif user["role"] == "Staff":
     pages = [
         st.Page(
             "app_pages/staff_desk.py",
-            title="Staff Desk",
+            title=t("nav_staff_desk", active_lang),
             icon="🛡️",
             default=True,
         ),
         st.Page(
             "app_pages/history_audit.py",
-            title="History & Audit",
+            title=t("nav_history_audit", active_lang),
             icon="🔍",
         ),
         st.Page(
             "app_pages/approved_faqs.py",
-            title="Approved FAQs",
+            title=t("nav_approved_faqs", active_lang),
             icon="📚",
         ),
     ]
@@ -139,23 +136,23 @@ else:
     pages = [
         st.Page(
             "app_pages/helpdesk_chat.py",
-            title="Helpdesk Chat",
+            title=t("nav_helpdesk_chat", active_lang),
             icon="💬",
             default=True,
         ),
         st.Page(
             "app_pages/bonafide_workflow.py",
-            title="Bonafide Request",
+            title=t("nav_bonafide", active_lang),
             icon="📜",
         ),
         st.Page(
             "app_pages/my_tickets.py",
-            title="My Tickets & Replies",
+            title=t("nav_my_tickets", active_lang),
             icon="📋",
         ),
         st.Page(
             "app_pages/approved_faqs.py",
-            title="Approved FAQs",
+            title=t("nav_approved_faqs", active_lang),
             icon="📚",
         ),
     ]
@@ -164,12 +161,11 @@ page = st.navigation(pages, position="top")
 
 if st.session_state.pop("just_registered", False) and user is not None:
     st.success(
-        f"**Welcome, {user['display_name']}!**\n\n"
-        "Your private account has been created and connected with a unique encrypted session key.",
+        f"**{user['display_name']}** — {t('welcome_registered', active_lang)}",
         icon="✅",
     )
 
-if page.url_path not in ("student_login", "student_register", "staff_login", "staff_register"):
+if user is not None:
     title_prefix = f"{page.icon} " if page.icon else ""
     st.title(f"{title_prefix}{page.title}")
 page.run()

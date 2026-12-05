@@ -10,7 +10,6 @@ from typing import Any
 
 from agent import AgentResult, load_faqs, resolve_query
 from db import get_connection, log_audit, now_str
-from notifier import send_email_notification
 from privacy import mask_email, mask_pii, sanitize_for_audit
 
 
@@ -668,28 +667,16 @@ def resolve_escalation_as_staff(
     ticket_code: str,
     staff_reply: str,
     status: str = "Resolved by Staff",
-    smtp_config: dict[str, str] | None = None,
     db_path: Path | None = None,
 ) -> None:
-    """Resolve a student escalation ticket, mark unread for student, and send email notification."""
+    """Resolve a student escalation ticket and mark unread for the student."""
     staff = _authenticate(api_key, required_role="Staff", db_path=db_path)
     clean_reply = staff_reply.strip()
     if not clean_reply:
         raise ValueError("Please enter a staff reply.")
     reviewer = f"{staff['display_name']} ({staff['email']})"
 
-    student_email = ""
-    student_name = ""
-    user_query = ""
     with get_connection(db_path) as conn:
-        esc = conn.execute(
-            "SELECT student_email, student_name, user_query FROM escalations WHERE ticket_code = ?",
-            (ticket_code,),
-        ).fetchone()
-        if esc is not None:
-            student_email = esc["student_email"] or ""
-            student_name = esc["student_name"] or ""
-            user_query = esc["user_query"] or ""
         conn.execute(
             """
             UPDATE escalations
@@ -706,24 +693,6 @@ def resolve_escalation_as_staff(
         details=f"Staff={reviewer} | Status={status} | Reply={mask_pii(clean_reply)[:80]}",
         db_path=db_path,
     )
-
-    if student_email:
-        send_email_notification(
-            recipient_email=student_email,
-            recipient_name=student_name,
-            event_type="TICKET_RESOLVED",
-            target_code=ticket_code,
-            subject=f"[College Helpdesk] Staff replied to your ticket {ticket_code}",
-            body=(
-                f"Dear {student_name or 'Student'},\n\n"
-                f"College Staff ({staff['display_name']}) has responded to your helpdesk inquiry ({ticket_code}).\n\n"
-                f"Your Question: {user_query}\n"
-                f"Staff Reply: {clean_reply}\n\n"
-                "Please sign in to the Student Helpdesk portal (My Tickets & Replies) to view full details.\n"
-            ),
-            smtp_config=smtp_config,
-            db_path=db_path,
-        )
 
 
 def clear_escalation_as_staff(
@@ -761,26 +730,14 @@ def review_bonafide_as_staff(
     request_code: str,
     decision: str,
     staff_remark: str,
-    smtp_config: dict[str, str] | None = None,
     db_path: Path | None = None,
 ) -> str:
-    """Approve or reject a bonafide request, notify student via email, and return certificate code."""
+    """Approve or reject a bonafide request and return certificate code on approval."""
     staff = _authenticate(api_key, required_role="Staff", db_path=db_path)
     cert_code = f"CERT-{request_code}" if decision == "Approved" else ""
     reviewer = f"{staff['display_name']} ({staff['email']})"
 
-    student_email = ""
-    student_name = ""
-    purpose = ""
     with get_connection(db_path) as conn:
-        bon = conn.execute(
-            "SELECT student_email, student_name, purpose FROM bonafide_requests WHERE request_code = ?",
-            (request_code,),
-        ).fetchone()
-        if bon is not None:
-            student_email = bon["student_email"] or ""
-            student_name = bon["student_name"] or ""
-            purpose = bon["purpose"] or ""
         conn.execute(
             """
             UPDATE bonafide_requests
@@ -797,25 +754,6 @@ def review_bonafide_as_staff(
         details=f"Staff={reviewer} | CertCode={cert_code or 'None'} | Remark={mask_pii(staff_remark.strip())}",
         db_path=db_path,
     )
-
-    if student_email:
-        cert_line = f"Certificate Code: {cert_code}\n" if cert_code else ""
-        send_email_notification(
-            recipient_email=student_email,
-            recipient_name=student_name,
-            event_type=f"BONAFIDE_{decision.upper()}",
-            target_code=request_code,
-            subject=f"[College Helpdesk] Bonafide Request {request_code} — {decision}",
-            body=(
-                f"Dear {student_name or 'Student'},\n\n"
-                f"Your Bonafide Certificate request ({request_code} — {purpose}) has been {decision.upper()} by {staff['display_name']}.\n"
-                f"{cert_line}"
-                f"Staff Remark: {staff_remark.strip() or decision}\n\n"
-                "Please sign in to the Student Helpdesk portal (Bonafide Request) to view or download your certificate.\n"
-            ),
-            smtp_config=smtp_config,
-            db_path=db_path,
-        )
     return cert_code
 
 
@@ -823,7 +761,7 @@ def get_staff_history_and_audit(
     api_key: str,
     db_path: Path | None = None,
 ) -> dict[str, list[dict[str, Any]]]:
-    """Return PII-masked conversation logs, escalation history, email log, and audit trail."""
+    """Return PII-masked conversation logs, escalation history, and audit trail."""
     _authenticate(api_key, required_role="Staff", db_path=db_path)
     with get_connection(db_path) as conn:
         conv_rows = conn.execute(
@@ -841,14 +779,6 @@ def get_staff_history_and_audit(
                    language, user_query, reason, status, staff_reply, reviewed_by,
                    created_at, updated_at
             FROM escalations
-            ORDER BY id DESC
-            """
-        ).fetchall()
-        email_rows = conn.execute(
-            """
-            SELECT id, recipient_email, recipient_name, event_type, target_code,
-                   subject, delivery_status, created_at
-            FROM email_notifications
             ORDER BY id DESC
             """
         ).fetchall()
@@ -878,15 +808,8 @@ def get_staff_history_and_audit(
         item["staff_reply"] = mask_pii(item.get("staff_reply") or "")
         masked_escs.append(item)
 
-    masked_emails: list[dict[str, Any]] = []
-    for r in email_rows:
-        item = dict(r)
-        item["recipient_email"] = mask_email(item.get("recipient_email") or "")
-        masked_emails.append(item)
-
     return {
         "conversations": masked_convs,
         "escalations": masked_escs,
-        "email_notifications": masked_emails,
         "audit_logs": [dict(r) for r in audit_rows],
     }
