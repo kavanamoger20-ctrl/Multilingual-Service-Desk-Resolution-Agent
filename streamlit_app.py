@@ -17,6 +17,76 @@ st.set_page_config(
     layout="wide",
 )
 
+st.markdown(
+    """
+<style>
+[data-testid="stAppViewContainer"] {
+    font-size: 0.9rem;
+}
+[data-testid="stMainBlockContainer"],
+.block-container {
+    padding-top: 0.9rem !important;
+    padding-bottom: 1.75rem !important;
+}
+[data-testid="stMainBlockContainer"] h1 {
+    font-size: 1.42rem !important;
+    font-weight: 700 !important;
+    line-height: 1.25 !important;
+    padding-top: 0 !important;
+    margin-bottom: 0.2rem !important;
+}
+[data-testid="stMainBlockContainer"] h2 {
+    font-size: 1.16rem !important;
+    font-weight: 650 !important;
+    line-height: 1.3 !important;
+}
+[data-testid="stMainBlockContainer"] h3,
+[data-testid="stSidebar"] h2,
+[data-testid="stSidebar"] h3 {
+    font-size: 1.02rem !important;
+    font-weight: 600 !important;
+    line-height: 1.3 !important;
+}
+[data-testid="stMainBlockContainer"] p,
+[data-testid="stMainBlockContainer"] li,
+[data-testid="stMainBlockContainer"] label,
+[data-testid="stSidebar"] p,
+[data-testid="stSidebar"] label,
+header nav a,
+header nav span {
+    font-size: 0.88rem !important;
+}
+[data-testid="stCaptionContainer"] p {
+    font-size: 0.8rem !important;
+}
+[data-testid="stMainBlockContainer"] input,
+[data-testid="stMainBlockContainer"] textarea,
+[data-testid="stMainBlockContainer"] button p,
+[data-testid="stSidebar"] button p {
+    font-size: 0.87rem !important;
+}
+.st-key-lang_selector {
+    width: 136px !important;
+    max-width: 136px !important;
+    min-width: 136px !important;
+    margin-left: auto !important;
+    margin-top: -0.3rem !important;
+}
+.st-key-lang_selector [data-baseweb="select"] > div {
+    min-height: 30px !important;
+    height: 30px !important;
+    padding: 0 8px !important;
+    font-size: 0.82rem !important;
+    border-radius: 0.4rem !important;
+}
+.st-key-lang_selector [data-baseweb="select"] span {
+    font-size: 0.82rem !important;
+}
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
 # Initialize SQLite tables & migrations once per run
 init_db()
 
@@ -167,14 +237,14 @@ def _render_top_lang_dropdown() -> None:
 
 
 if user is not None:
-    title_col, lang_col = st.columns([5.0, 1.5], vertical_alignment="center")
+    title_col, lang_col = st.columns([6.0, 1.2], vertical_alignment="center")
     with title_col:
         title_prefix = f"{page.icon} " if page.icon else ""
         st.title(f"{title_prefix}{page.title}")
     with lang_col:
         _render_top_lang_dropdown()
 else:
-    _, lang_col = st.columns([5.0, 1.5])
+    _, lang_col = st.columns([6.0, 1.2])
     with lang_col:
         _render_top_lang_dropdown()
 page.run()

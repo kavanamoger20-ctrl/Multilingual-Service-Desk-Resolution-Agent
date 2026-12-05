@@ -53,22 +53,22 @@ def render_profile_card(user: dict) -> None:
     private_label = html.escape(t("private_session"))
     badge_bg = "#E0E7FF" if role == "Staff" else "#DBEAFE"
     badge_fg = "#312E81" if role == "Staff" else "#1E3A8A"
-    svg = _avatar_svg(role, size=54)
+    svg = _avatar_svg(role, size=50)
 
     card_html = (
-        '<div style="display:flex;align-items:center;gap:12px;padding:12px;'
-        'border-radius:12px;border:1px solid #CBD5E1;background:#FFFFFF;margin-bottom:10px;">'
+        '<div style="display:flex;align-items:center;gap:10px;padding:10px;'
+        'border-radius:10px;border:1px solid #CBD5E1;background:#FFFFFF;margin-bottom:8px;">'
         f"{svg}"
         '<div style="min-width:0;flex:1;">'
-        f'<div style="font-weight:700;font-size:0.98rem;color:#0F172A;line-height:1.25;'
+        f'<div style="font-weight:700;font-size:0.92rem;color:#0F172A;line-height:1.25;'
         f'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{display_name}</div>'
-        f'<div style="margin-top:4px;display:inline-block;padding:2px 8px;border-radius:999px;'
-        f'font-size:0.74rem;font-weight:600;background:{badge_bg};color:{badge_fg};">'
+        f'<div style="margin-top:3px;display:inline-block;padding:2px 7px;border-radius:999px;'
+        f'font-size:0.72rem;font-weight:600;background:{badge_bg};color:{badge_fg};">'
         f"{role_emoji} {html.escape(role_label)}</div>"
-        f'<div style="margin-top:5px;font-size:0.78rem;color:#475569;'
+        f'<div style="margin-top:4px;font-size:0.76rem;color:#475569;'
         f'white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">📧 {email}</div>'
-        f'<div style="margin-top:2px;font-size:0.78rem;color:#475569;">🏛️ {department}</div>'
-        f'<div style="margin-top:4px;font-size:0.72rem;color:#059669;font-weight:600;">{private_label}</div>'
+        f'<div style="margin-top:2px;font-size:0.76rem;color:#475569;">🏛️ {department}</div>'
+        f'<div style="margin-top:3px;font-size:0.7rem;color:#059669;font-weight:600;">{private_label}</div>'
         "</div>"
         "</div>"
     )
@@ -76,13 +76,13 @@ def render_profile_card(user: dict) -> None:
 
 
 def _render_compact_auth_heading(role: str, heading: str, subtitle: str) -> None:
-    svg = _avatar_svg(role, size=48)
+    svg = _avatar_svg(role, size=42)
     st.markdown(
-        '<div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">'
+        '<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">'
         f"{svg}"
         "<div>"
-        f'<div style="font-size:1.35rem;font-weight:700;color:#0F172A;line-height:1.2;">{html.escape(heading)}</div>'
-        f'<div style="font-size:0.86rem;color:#64748B;margin-top:2px;">{html.escape(subtitle)}</div>'
+        f'<div style="font-size:1.18rem;font-weight:700;color:#0F172A;line-height:1.2;">{html.escape(heading)}</div>'
+        f'<div style="font-size:0.82rem;color:#64748B;margin-top:2px;">{html.escape(subtitle)}</div>'
         "</div>"
         "</div>",
         unsafe_allow_html=True,
