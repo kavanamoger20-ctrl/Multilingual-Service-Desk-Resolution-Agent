@@ -66,9 +66,9 @@ header nav span {
     font-size: 0.87rem !important;
 }
 .st-key-lang_selector {
-    width: 132px !important;
-    max-width: 132px !important;
-    min-width: 132px !important;
+    width: 146px !important;
+    max-width: 146px !important;
+    min-width: 146px !important;
     margin-left: auto !important;
     margin-top: 0 !important;
 }
@@ -243,12 +243,8 @@ def _render_top_lang_dropdown() -> None:
 
 
 if user is not None:
-    title_col, lang_col = st.columns([6.0, 1.2], vertical_alignment="center")
-    with title_col:
-        title_prefix = f"{page.icon} " if page.icon else ""
-        st.title(f"{title_prefix}{page.title}")
-    with lang_col:
-        _render_top_lang_dropdown()
+    title_prefix = f"{page.icon} " if page.icon else ""
+    st.title(f"{title_prefix}{page.title}")
 else:
     _, lang_col = st.columns([6.0, 1.2])
     with lang_col:
