@@ -23,6 +23,8 @@ def _sync_chat_lang() -> None:
     st.session_state.preferred_language = chosen
     st.session_state["lang_selector"] = chosen
     st.session_state["bon_lang"] = chosen
+    st.session_state["cert_download_lang"] = chosen
+    st.session_state["student_report_lang"] = chosen
 
 
 active_lang = get_app_language()
