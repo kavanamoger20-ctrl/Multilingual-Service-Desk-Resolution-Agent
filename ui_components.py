@@ -7,7 +7,7 @@ import html
 import streamlit as st
 
 from backend import AuthError, ForbiddenError, login_account, register_account
-from i18n import LANG_CHOICES, get_app_language, t
+from i18n import get_app_language, t
 
 
 def _avatar_svg(role: str, size: int = 56) -> str:
@@ -160,13 +160,6 @@ def _switch_auth_mode(mode_key: str, target_mode: str) -> None:
     st.session_state.pop("login_feedback", None)
 
 
-def _sync_auth_lang() -> None:
-    chosen = st.session_state.get("auth_lang_picker", "English")
-    st.session_state.preferred_language = chosen
-    st.session_state["lang_selector"] = chosen
-    st.session_state["chat_reply_lang"] = chosen
-
-
 def render_role_auth_portal(
     *,
     role: str,
@@ -187,15 +180,6 @@ def render_role_auth_portal(
 
     _, center, _ = st.columns([1, 2.4, 1])
     with center:
-        st.radio(
-            "🌐",
-            LANG_CHOICES,
-            index=LANG_CHOICES.index(active_lang) if active_lang in LANG_CHOICES else 0,
-            horizontal=True,
-            label_visibility="collapsed",
-            key="auth_lang_picker",
-            on_change=_sync_auth_lang,
-        )
         if st.session_state[mode_key] == "login":
             _render_compact_auth_heading(
                 role,

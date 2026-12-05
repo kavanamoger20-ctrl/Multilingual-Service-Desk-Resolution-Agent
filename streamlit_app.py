@@ -76,18 +76,6 @@ if user is not None:
             key="sign_out_btn",
             on_click=_sign_out,
         )
-        st.divider()
-
-        st.subheader(t("sidebar_lang_header", active_lang))
-        lang_idx = LANG_CHOICES.index(active_lang) if active_lang in LANG_CHOICES else 0
-        st.radio(
-            t("sidebar_lang_label", active_lang),
-            LANG_CHOICES,
-            index=lang_idx,
-            horizontal=True,
-            key="lang_selector",
-            on_change=_sync_sidebar_lang,
-        )
 
         if user["role"] == "Student":
             with st.expander(t("optional_ai_key", active_lang), expanded=False):
@@ -165,7 +153,28 @@ if st.session_state.pop("just_registered", False) and user is not None:
         icon="✅",
     )
 
+def _render_top_lang_dropdown() -> None:
+    if "lang_selector" not in st.session_state:
+        st.session_state.lang_selector = get_app_language()
+    st.selectbox(
+        t("sidebar_lang_label", active_lang),
+        LANG_CHOICES,
+        format_func=lambda opt: f"🌐 {opt}",
+        label_visibility="collapsed",
+        key="lang_selector",
+        on_change=_sync_sidebar_lang,
+    )
+
+
 if user is not None:
-    title_prefix = f"{page.icon} " if page.icon else ""
-    st.title(f"{title_prefix}{page.title}")
+    title_col, lang_col = st.columns([5.0, 1.5], vertical_alignment="center")
+    with title_col:
+        title_prefix = f"{page.icon} " if page.icon else ""
+        st.title(f"{title_prefix}{page.title}")
+    with lang_col:
+        _render_top_lang_dropdown()
+else:
+    _, lang_col = st.columns([5.0, 1.5])
+    with lang_col:
+        _render_top_lang_dropdown()
 page.run()
