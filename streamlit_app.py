@@ -82,6 +82,12 @@ header nav span {
 .st-key-lang_selector [data-baseweb="select"] span {
     font-size: 0.82rem !important;
 }
+[data-testid="stMainMenu"],
+[data-testid="stAppDeployButton"],
+.stDeployButton,
+#MainMenu {
+    display: none !important;
+}
 </style>
 """,
     unsafe_allow_html=True,
