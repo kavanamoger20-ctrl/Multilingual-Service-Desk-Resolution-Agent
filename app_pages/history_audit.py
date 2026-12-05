@@ -6,28 +6,26 @@ import pandas as pd
 import streamlit as st
 
 from backend import get_staff_history_and_audit
+from i18n import get_app_language, t
 
 api_key = st.session_state.get("api_key", "")
+active_lang = get_app_language()
 
-st.caption(
-    "Database history (PII-masked): all student questions, answered/cleared escalations, "
-    "and audit events remain stored here even after removal from the active Staff Desk."
-)
+st.caption(t("hist_caption", active_lang))
 
 data = get_staff_history_and_audit(api_key)
 conversations = data["conversations"]
 escalations = data["escalations"]
-email_notifications = data["email_notifications"]
 audit_logs = data["audit_logs"]
 
-st.subheader("💬 Student Conversation History (PII-Masked)")
+st.subheader(t("hist_conv", active_lang))
 
 if not conversations:
-    st.info("No conversations recorded yet.")
+    st.info(t("hist_no_conv", active_lang))
 else:
     conv_df = pd.DataFrame(conversations)
     lang_filter = st.radio(
-        "🌐 Filter by language",
+        t("hist_filter_lang", active_lang),
         ["All", "English", "Kannada", "Kanglish"],
         index=0,
         horizontal=True,
@@ -54,9 +52,23 @@ else:
         "engine_used",
         "created_at",
     ]
-    st.dataframe(filtered[display_cols], hide_index=True)
+    st.dataframe(
+        filtered[display_cols],
+        hide_index=True,
+        column_config={
+            "student_name": t("col_student_name", active_lang),
+            "student_email": t("col_student_email", active_lang),
+            "department": t("col_department", active_lang),
+            "language": t("col_language", active_lang),
+            "user_query": t("col_query", active_lang),
+            "bot_answer": t("col_answer", active_lang),
+            "source_id": t("col_source", active_lang),
+            "confidence_label": t("col_conf", active_lang),
+            "created_at": t("col_created_at", active_lang),
+        },
+    )
     st.download_button(
-        "Download conversation history (.csv)",
+        "CSV",
         data=filtered[display_cols].to_csv(index=False),
         file_name="conversation_history.csv",
         mime="text/csv",
@@ -64,10 +76,10 @@ else:
     )
 
 st.divider()
-st.subheader("📋 Escalation History (Pending, Resolved & Cleared)")
+st.subheader(t("hist_esc", active_lang))
 
 if not escalations:
-    st.info("No escalation records yet.")
+    st.info(t("hist_no_esc", active_lang))
 else:
     esc_hist_df = pd.DataFrame(escalations)[
         [
@@ -85,31 +97,47 @@ else:
             "updated_at",
         ]
     ]
-    st.dataframe(esc_hist_df, hide_index=True)
+    st.dataframe(
+        esc_hist_df,
+        hide_index=True,
+        column_config={
+            "ticket_code": t("col_ticket_code", active_lang),
+            "student_name": t("col_student_name", active_lang),
+            "student_email": t("col_student_email", active_lang),
+            "department": t("col_department", active_lang),
+            "priority": t("col_priority", active_lang),
+            "language": t("col_language", active_lang),
+            "user_query": t("col_query", active_lang),
+            "status": t("col_status", active_lang),
+            "staff_reply": t("col_reply", active_lang),
+            "reviewed_by": t("col_reviewed_by", active_lang),
+            "created_at": t("col_created_at", active_lang),
+            "updated_at": t("col_updated_at", active_lang),
+        },
+    )
 
 st.divider()
-st.subheader("📧 Student Email Notifications Log")
-
-if not email_notifications:
-    st.info("No email notifications triggered yet.")
-else:
-    email_df = pd.DataFrame(email_notifications)[
-        ["id", "recipient_name", "recipient_email", "event_type", "target_code", "subject", "delivery_status", "created_at"]
-    ]
-    st.dataframe(email_df, hide_index=True)
-
-st.divider()
-st.subheader("🧾 Audit Trail")
+st.subheader(t("hist_audit", active_lang))
 
 if not audit_logs:
-    st.info("No audit log entries yet.")
+    st.info(t("hist_no_audit", active_lang))
 else:
     audit_df = pd.DataFrame(audit_logs)[
         ["id", "actor", "action", "target_id", "details", "created_at"]
     ]
-    st.dataframe(audit_df, hide_index=True)
+    st.dataframe(
+        audit_df,
+        hide_index=True,
+        column_config={
+            "actor": t("col_actor", active_lang),
+            "action": t("col_action", active_lang),
+            "target_id": t("col_target", active_lang),
+            "details": t("col_details", active_lang),
+            "created_at": t("col_created_at", active_lang),
+        },
+    )
     st.download_button(
-        "Download audit trail (.csv)",
+        "CSV",
         data=audit_df.to_csv(index=False),
         file_name="audit_trail.csv",
         mime="text/csv",

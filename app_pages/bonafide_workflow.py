@@ -1,4 +1,4 @@
-"""Bonafide certificate request workflow page (supports English, Kannada & Kanglish)."""
+"""Bonafide certificate request workflow page (fully localized in EN / KN / Kanglish)."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ from backend import (
     mark_student_notifications_seen,
     submit_bonafide_request,
 )
+from i18n import LANG_CHOICES, get_app_language, t
 
 api_key = st.session_state.get("api_key", "")
 user = st.session_state.current_user
@@ -19,27 +20,44 @@ default_dept = user["department"] if user else "Computer Science"
 dept_options = ["Computer Science", "Electronics", "Mechanical", "Civil", "Commerce"]
 dept_index = dept_options.index(default_dept) if default_dept in dept_options else 0
 
-lang_choices = ["English", "Kannada", "Kanglish"]
-preferred_lang = st.session_state.get("preferred_language", "English")
-default_lang_idx = lang_choices.index(preferred_lang) if preferred_lang in lang_choices else 0
 
-st.caption(
-    "Submit a bonafide certificate request in your preferred certificate language "
-    "(English, Kannada, or Kanglish). Staff receive your request immediately for approval."
-)
+def _sync_bon_lang(widget_key: str) -> None:
+    chosen = st.session_state.get(widget_key, "English")
+    st.session_state.preferred_language = chosen
+    st.session_state["lang_selector"] = chosen
+    st.session_state["chat_reply_lang"] = chosen
+    st.session_state["bon_lang"] = chosen
+    st.session_state["cert_download_lang"] = chosen
+    st.session_state["student_report_lang"] = chosen
+
+
+active_lang = get_app_language()
+default_lang_idx = LANG_CHOICES.index(active_lang) if active_lang in LANG_CHOICES else 0
+
+st.caption(t("bon_caption", active_lang))
 
 col_form, col_info = st.columns([3, 2], vertical_alignment="top")
 
 with col_form:
+    language = st.radio(
+        t("bon_cert_lang", active_lang),
+        LANG_CHOICES,
+        index=default_lang_idx,
+        horizontal=True,
+        key="bon_lang",
+        on_change=_sync_bon_lang,
+        args=("bon_lang",),
+    )
+
     with st.form("bonafide_form", border=True, clear_on_submit=True):
-        st.subheader("📝 New Bonafide Request")
+        st.subheader(t("bon_form_title", active_lang))
         student_name = st.text_input(
-            "👤 Student Full Name",
+            t("bon_name", active_lang),
             value=default_name,
             key="bon_name",
         )
         st.text_input(
-            "📧 Student Email / Username",
+            t("bon_email", active_lang),
             value=default_email,
             disabled=True,
             key="bon_email",
@@ -47,32 +65,25 @@ with col_form:
         c1, c2 = st.columns(2)
         with c1:
             department = st.selectbox(
-                "🏛️ Department",
+                t("bon_dept", active_lang),
                 dept_options,
                 index=dept_index,
                 key="bon_dept",
             )
         with c2:
             semester = st.selectbox(
-                "🎓 Semester",
+                t("bon_sem", active_lang),
                 ["2nd Semester", "4th Semester", "6th Semester", "8th Semester"],
                 key="bon_sem",
             )
         purpose = st.text_input(
-            "📄 Purpose of Certificate",
-            placeholder="e.g., Bank account opening / Scholarship / Bus pass",
+            t("bon_purpose", active_lang),
+            placeholder=t("bon_purpose_ph", active_lang),
             key="bon_purpose",
-        )
-        language = st.radio(
-            "🌐 Preferred Certificate Language",
-            lang_choices,
-            index=default_lang_idx,
-            horizontal=True,
-            key="bon_lang",
         )
 
         submitted = st.form_submit_button(
-            "Submit Bonafide Request",
+            t("bon_submit", active_lang),
             key="submit_bonafide_btn",
             type="primary",
             icon=":material/send:",
@@ -81,11 +92,7 @@ with col_form:
 
     if submitted:
         if not student_name.strip() or not purpose.strip():
-            st.error(
-                "**Missing required fields**\n\n"
-                "Please fill in your Student Name and Purpose.",
-                icon="⚠️",
-            )
+            st.error(t("bon_missing_err", active_lang), icon="⚠️")
         else:
             req_code = submit_bonafide_request(
                 api_key=api_key,
@@ -96,29 +103,23 @@ with col_form:
                 language=language,
             )
             st.success(
-                f"**Bonafide request submitted ({language})**\n\n"
-                f"Request **{req_code}** has been sent to the Staff Desk for review.",
+                t("bon_submitted_ok", active_lang, lang=language, code=req_code),
                 icon="📜",
             )
 
 with col_info:
     with st.container(border=True):
-        st.subheader("ℹ️ How This Workflow Works")
-        st.markdown(
-            "1. Choose your preferred certificate language (**English**, **Kannada**, or **Kanglish**).\n"
-            "2. Submit your bonafide request using the form.\n"
-            "3. College office staff review and **Approve** or **Reject** it on Staff Desk.\n"
-            "4. Approved certificates become downloadable below in your selected language."
-        )
+        st.subheader(t("bon_how_title", active_lang))
+        st.markdown(t("bon_how_steps", active_lang))
 
 st.divider()
-st.subheader("📋 My Submitted Requests")
+st.subheader(t("bon_my_reqs", active_lang))
 
 requests_rows = get_student_tickets_and_bonafides(api_key)["bonafides"]
 if any(r["status"] in ("Approved", "Rejected") for r in requests_rows):
     mark_student_notifications_seen(api_key)
 if not requests_rows:
-    st.info("You have not submitted any bonafide requests yet.")
+    st.info(t("bon_none", active_lang))
 else:
     df = pd.DataFrame(requests_rows)[
         [
@@ -134,43 +135,59 @@ else:
             "created_at",
         ]
     ]
-    st.dataframe(df, hide_index=True)
+    st.dataframe(
+        df,
+        hide_index=True,
+        column_config={
+            "request_code": t("col_req_code", active_lang),
+            "student_name": t("col_student_name", active_lang),
+            "department": t("col_department", active_lang),
+            "semester": t("col_semester", active_lang),
+            "purpose": t("col_purpose", active_lang),
+            "language": t("col_language", active_lang),
+            "status": t("col_status", active_lang),
+            "certificate_code": t("col_cert_code", active_lang),
+            "staff_remark": t("col_remark", active_lang),
+            "created_at": t("col_created_at", active_lang),
+        },
+    )
 
     approved = [r for r in requests_rows if r["status"] == "Approved"]
     if approved:
-        st.subheader("📥 Download Approved Certificate")
+        st.subheader(t("bon_download_hdr", active_lang))
         options = {
             f"{r['request_code']} — {r['student_name']} [{r['language']}] ({r['certificate_code']})": r
             for r in approved
         }
         chosen_label = st.selectbox(
-            "Select an approved request",
+            t("bon_select_approved", active_lang),
             list(options.keys()),
             key="approved_cert_select",
         )
         chosen = options[chosen_label]
         cert_lang = st.radio(
-            "🌐 Format certificate in language",
-            lang_choices,
-            index=lang_choices.index(chosen["language"]) if chosen["language"] in lang_choices else 0,
+            t("bon_format_lang", active_lang),
+            LANG_CHOICES,
+            index=LANG_CHOICES.index(active_lang) if active_lang in LANG_CHOICES else 0,
             horizontal=True,
             key="cert_download_lang",
+            on_change=_sync_bon_lang,
+            args=("cert_download_lang",),
         )
 
         if cert_lang == "Kannada":
             cert_text = (
                 "========================================================\n"
                 "             ಬೋನಾಫೈಡ್ ವಿದ್ಯಾರ್ಥಿ ಪ್ರಮಾಣಪತ್ರ             \n"
-                "         COLLEGE STUDENT BONAFIDE CERTIFICATE           \n"
                 "========================================================\n"
-                f"Certificate Code : {chosen['certificate_code']}\n"
-                f"Request ID       : {chosen['request_code']}\n"
-                f"Issued Date      : {chosen['reviewed_at']}\n\n"
+                f"ಪ್ರಮಾಣಪತ್ರ ಸಂಖ್ಯೆ : {chosen['certificate_code']}\n"
+                f"ಅರ್ಜಿ ಸಂಖ್ಯೆ     : {chosen['request_code']}\n"
+                f"ವಿತರಣಾ ದಿನಾಂಕ    : {chosen['reviewed_at']}\n\n"
                 f"{chosen['student_name']} ({chosen['student_email']}) ಅವರು "
                 f"{chosen['department']} ವಿಭಾಗದ {chosen['semester']} ವಿದ್ಯಾರ್ಥಿಯಾಗಿದ್ದಾರೆ "
                 "ಎಂದು ದೃಢೀಕರಿಸಲಾಗಿದೆ.\n\n"
-                f"Purpose / ಉದ್ದೇಶ : {chosen['purpose']}\n"
-                f"Staff Remark     : {chosen['staff_remark'] or 'Verified and approved'}\n"
+                f"ಉದ್ದೇಶ           : {chosen['purpose']}\n"
+                f"ಸಿಬ್ಬಂದಿ ಟಿಪ್ಪಣಿ   : {chosen['staff_remark'] or 'ಪರಿಶೀಲಿಸಿ ಅನುಮೋದಿಸಲಾಗಿದೆ'}\n"
                 "========================================================\n"
             )
         elif cert_lang == "Kanglish":
@@ -207,7 +224,7 @@ else:
         with st.container(border=True):
             st.code(cert_text, language=None)
             st.download_button(
-                f"Download certificate ({cert_lang}) (.txt)",
+                t("bon_download_btn", active_lang, lang=cert_lang),
                 data=cert_text,
                 file_name=f"{chosen['certificate_code']}_{cert_lang.lower()}.txt",
                 mime="text/plain",

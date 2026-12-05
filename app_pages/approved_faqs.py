@@ -6,17 +6,17 @@ import pandas as pd
 import streamlit as st
 
 from backend import get_approved_faqs
+from i18n import get_app_language, t
 
-st.caption(
-    "Single source of truth stored in SQLite (`approved_faqs`, marked Sample/Mock Data). "
-    "The agent answers only from these approved English, Kannada, and Kanglish entries."
-)
+active_lang = get_app_language()
+
+st.caption(t("faq_caption", active_lang))
 
 faqs = get_approved_faqs()
 
 search = st.text_input(
-    "🔍 Search approved FAQs",
-    placeholder="Search by keyword (e.g., library, bus, ಬೋನಾಫೈಡ್, timings)...",
+    t("faq_search", active_lang),
+    placeholder=t("faq_search_ph", active_lang),
     key="faq_search",
 )
 
@@ -50,18 +50,18 @@ summary_df = pd.DataFrame(
 
 st.dataframe(summary_df, hide_index=True)
 
-st.subheader("📖 Full Multilingual FAQ Entries")
+st.subheader(t("faq_entries", active_lang))
 for faq in filtered_faqs:
     with st.container(border=True):
         st.markdown(f"**{faq['id']} — {faq['title_en']} / {faq['title_kn']}**")
-        st.caption(f"Category: {faq['category']} | Source: {faq['source']}")
+        st.caption(f"{faq['category']} | {faq['source']}")
         c_en, c_kn, c_kg = st.columns(3)
         with c_en:
-            st.markdown("**English answer**")
+            st.markdown("**English**")
             st.write(faq["answer_en"])
         with c_kn:
-            st.markdown("**Kannada answer (ಕನ್ನಡ)**")
+            st.markdown("**ಕನ್ನಡ (Kannada)**")
             st.write(faq["answer_kn"])
         with c_kg:
-            st.markdown("**Kanglish answer**")
+            st.markdown("**Kanglish**")
             st.write(faq.get("answer_kanglish") or faq["answer_en"])

@@ -5,27 +5,34 @@ from __future__ import annotations
 import streamlit as st
 
 from backend import get_student_tickets_and_bonafides, mark_student_notifications_seen
+from i18n import LANG_CHOICES, get_app_language, t
 
 api_key = st.session_state.get("api_key", "")
 user = st.session_state.current_user
 user_email = user["email"] if user else ""
 user_name = user["display_name"] if user else ""
-preferred_lang = st.session_state.get("preferred_language", "English")
-if preferred_lang not in ("English", "Kannada", "Kanglish"):
-    preferred_lang = "English"
 
-st.caption(
-    f"🔒 Private view for **{user_email}** — only your own tickets and certificate requests are visible here."
-)
+
+def _sync_report_lang() -> None:
+    chosen = st.session_state.get("student_report_lang", "English")
+    st.session_state.preferred_language = chosen
+    st.session_state["lang_selector"] = chosen
+    st.session_state["chat_reply_lang"] = chosen
+    st.session_state["bon_lang"] = chosen
+    st.session_state["cert_download_lang"] = chosen
+
+
+active_lang = get_app_language()
+
+st.caption(t("tickets_caption", active_lang, email=user_email))
 
 search = st.text_input(
-    "🔍 Filter your tickets by code or keyword (optional)",
-    placeholder="e.g., ESC-2026-001 or BON-2026-001",
+    t("tickets_filter", active_lang),
+    placeholder=t("tickets_filter_ph", active_lang),
     key="student_ticket_search",
 ).strip().lower()
 
 data = get_student_tickets_and_bonafides(api_key)
-# Student is viewing their replies/decisions now, so clear unread green banner on Helpdesk Chat
 mark_student_notifications_seen(api_key)
 my_escalations = data["escalations"]
 my_bonafides = data["bonafides"]
@@ -42,13 +49,13 @@ if search:
         if search in b["request_code"].lower() or search in b["purpose"].lower()
     ]
 
-# Formal Student Report download in the user's preferred language
 report_lang = st.radio(
-    "🌐 Formal Report Language",
-    ["English", "Kannada", "Kanglish"],
-    index=["English", "Kannada", "Kanglish"].index(preferred_lang),
+    t("tickets_report_lang", active_lang),
+    LANG_CHOICES,
+    index=LANG_CHOICES.index(active_lang) if active_lang in LANG_CHOICES else 0,
     horizontal=True,
     key="student_report_lang",
+    on_change=_sync_report_lang,
 )
 
 
@@ -79,9 +86,9 @@ def _build_formal_report(lang: str) -> str:
         )
 
     lines = [header, "--- Escalated Tickets ---"]
-    for t in my_escalations:
+    for item in my_escalations:
         lines.append(
-            f"[{t['ticket_code']}] {t['status']} | Q: {t['user_query']} | Reply: {t['staff_reply'] or 'Pending'}"
+            f"[{item['ticket_code']}] {item['status']} | Q: {item['user_query']} | Reply: {item['staff_reply'] or 'Pending'}"
         )
     lines.append("\n--- Bonafide Requests ---")
     for b in my_bonafides:
@@ -92,20 +99,17 @@ def _build_formal_report(lang: str) -> str:
 
 
 st.download_button(
-    f"📥 Download Formal Report ({report_lang}) (.txt)",
+    t("tickets_download_report", active_lang, lang=report_lang),
     data=_build_formal_report(report_lang),
     file_name=f"student_helpdesk_report_{report_lang.lower()}.txt",
     mime="text/plain",
     icon=":material/download:",
 )
 
-st.subheader("🎫 1. My Escalated Questions & Staff Replies")
+st.subheader(t("tickets_sec1", active_lang))
 
 if not my_escalations:
-    st.info(
-        "No escalated tickets under your account yet. "
-        "Questions forwarded from Helpdesk Chat will appear here."
-    )
+    st.info(t("tickets_none", active_lang))
 else:
     for ticket in my_escalations:
         is_resolved = ticket["status"] == "Resolved by Staff"
@@ -113,33 +117,30 @@ else:
             with st.container(horizontal=True):
                 st.markdown(f"**{ticket['ticket_code']}** — {ticket['priority']}")
                 if is_resolved:
-                    st.badge("Status: Resolved by Staff", color="green", icon=":material/mark_email_read:")
+                    st.badge(t("status_resolved", active_lang), color="green", icon=":material/mark_email_read:")
                 elif ticket["status"] == "Cleared by Staff":
-                    st.badge("Status: Cleared by Staff", color="gray")
+                    st.badge(t("status_cleared", active_lang), color="gray")
                 else:
-                    st.badge("Status: Pending Staff Review", color="orange", icon=":material/notifications:")
+                    st.badge(t("status_pending_review", active_lang), color="orange", icon=":material/notifications:")
 
-            st.write(f"**Your question:** {ticket['user_query']}")
-            st.caption(f"Escalation reason: {ticket['reason']} | Created: {ticket['created_at']}")
+            st.write(f"**{t('tickets_your_q', active_lang)}:** {ticket['user_query']}")
+            st.caption(f"{ticket['reason']} | {ticket['created_at']}")
 
             if is_resolved and ticket["staff_reply"]:
                 st.success(
-                    f"**Staff reply (updated {ticket['updated_at']})**\n\n{ticket['staff_reply']}",
+                    f"**{t('staff_reply_hdr', active_lang)} ({ticket['updated_at']})**\n\n{ticket['staff_reply']}",
                     icon="📩",
                 )
             elif ticket["status"] == "Cleared by Staff":
-                st.info("This ticket was reviewed and cleared by College Staff.", icon=":material/done:")
+                st.info(t("tickets_cleared_info", active_lang), icon=":material/done:")
             else:
-                st.info(
-                    "Waiting for staff review. Once a staff member replies, their answer will appear here.",
-                    icon=":material/inbox:",
-                )
+                st.info(t("tickets_waiting", active_lang), icon=":material/inbox:")
 
 st.divider()
-st.subheader("📜 2. My Bonafide Request Status")
+st.subheader(t("tickets_sec2", active_lang))
 
 if not my_bonafides:
-    st.info("No bonafide certificate requests submitted under your account yet.")
+    st.info(t("tickets_no_bon", active_lang))
 else:
     for req in my_bonafides:
         status = req["status"]
@@ -147,17 +148,14 @@ else:
             with st.container(horizontal=True):
                 st.markdown(f"**{req['request_code']}** — {req['student_name']} ({req['language']})")
                 if status == "Approved":
-                    st.badge("Status: Approved", color="green", icon=":material/verified:")
+                    st.badge(t("status_approved", active_lang), color="green", icon=":material/verified:")
                 elif status == "Rejected":
-                    st.badge("Status: Rejected", color="red")
+                    st.badge(t("status_rejected", active_lang), color="red")
                 else:
-                    st.badge("Status: Pending", color="orange")
+                    st.badge(t("status_pending", active_lang), color="orange")
 
-            st.write(f"Department: {req['department']} | Semester: {req['semester']} | Purpose: {req['purpose']}")
+            st.write(f"{t('col_department', active_lang)}: {req['department']} | {t('col_semester', active_lang)}: {req['semester']} | {t('col_purpose', active_lang)}: {req['purpose']}")
             if req["staff_remark"]:
-                st.caption(f"Staff remark: {req['staff_remark']} | Reviewed: {req['reviewed_at']}")
+                st.caption(f"{req['staff_remark']} | {req['reviewed_at']}")
             if status == "Approved" and req["certificate_code"]:
-                st.success(
-                    f"Certificate ready (`{req['certificate_code']}`). Open the **Bonafide Request** tab to download it.",
-                    icon="📜",
-                )
+                st.success(f"`{req['certificate_code']}`", icon="📜")
