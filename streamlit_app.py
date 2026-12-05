@@ -25,7 +25,7 @@ st.markdown(
 }
 [data-testid="stMainBlockContainer"],
 .block-container {
-    padding-top: 0.9rem !important;
+    padding-top: 3.9rem !important;
     padding-bottom: 1.75rem !important;
 }
 [data-testid="stMainBlockContainer"] h1 {
@@ -66,11 +66,11 @@ header nav span {
     font-size: 0.87rem !important;
 }
 .st-key-lang_selector {
-    width: 136px !important;
-    max-width: 136px !important;
-    min-width: 136px !important;
+    width: 132px !important;
+    max-width: 132px !important;
+    min-width: 132px !important;
     margin-left: auto !important;
-    margin-top: -0.3rem !important;
+    margin-top: 0 !important;
 }
 .st-key-lang_selector [data-baseweb="select"] > div {
     min-height: 30px !important;
