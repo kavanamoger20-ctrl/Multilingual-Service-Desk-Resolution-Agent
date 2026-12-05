@@ -17,7 +17,6 @@ from streamlit.testing.v1 import AppTest
 import agent
 import backend
 import db
-import notifier
 import privacy
 
 ROOT_APP = str(ROOT_DIR / "streamlit_app.py")
@@ -254,14 +253,10 @@ class TestCollegeHelpdesk(unittest.TestCase):
             self.assertIn("ramesh.staff@alvas.edu", updated_overview["escalations"][0]["reviewed_by"])
             self.assertIn("ramesh.staff@alvas.edu", updated_overview["bonafides"][0]["reviewed_by"])
 
-            # Student 1 has unread notifications + email notifications logged for both actions
+            # Student 1 has unread in-app notifications for both actions
             unread = backend.get_student_unread_notifications(key1, db_path=test_db)
             self.assertEqual(len(unread["tickets"]), 1)
             self.assertEqual(len(unread["bonafides"]), 1)
-
-            hist_emails = backend.get_staff_history_and_audit(staff_key, db_path=test_db)["email_notifications"]
-            self.assertEqual(len(hist_emails), 2)
-            self.assertEqual(hist_emails[0]["recipient_email"], "k***@alvas.edu")
 
             # After student views/marks notifications as seen, unread alerts disappear
             backend.mark_student_notifications_seen(key1, db_path=test_db)
@@ -316,11 +311,17 @@ class TestCollegeHelpdesk(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             test_db = Path(tmp) / "ui_test.db"
             with patch.object(db, "DB_PATH", test_db):
-                # 1. Opens strictly on Login-only screen (2 top pages: Student Login, Staff Login)
+                # 1. Opens strictly on Login-only screen with top-right language dropdown (no radio buttons)
                 at = AppTest.from_file(ROOT_APP, default_timeout=15).run()
                 self.assertFalse(at.exception)
                 self.assertEqual(len(at.chat_input), 0)
+                self.assertEqual(len(at.radio), 0)
                 self.assertFalse(any("demo" in (b.key or "").lower() for b in at.button))
+                at.selectbox(key="lang_selector").set_value("Kannada").run()
+                self.assertFalse(at.exception)
+                self.assertTrue(any("ವಿದ್ಯಾರ್ಥಿ" in m.value for m in at.markdown))
+                at.selectbox(key="lang_selector").set_value("English").run()
+                self.assertFalse(at.exception)
 
                 # 2. Click bottom Register button on Student Login to open Registration view
                 at.button(key="student_go_register_btn").click().run()
@@ -333,26 +334,37 @@ class TestCollegeHelpdesk(unittest.TestCase):
                 self.assertFalse(at.exception)
                 self.assertEqual(at.session_state["current_user"]["email"], "kiran@alvas.edu")
                 self.assertTrue(at.session_state["api_key"].startswith("alvas_ak_"))
+                self.assertEqual(len(at.sidebar.radio), 0)
 
-                # 3. Click Library timings button (default English) -> replies in English; switchable to Kannada/Kanglish
+                # 3. Click Library timings button (default English) -> replies in English;
+                # switching language radio immediately updates the visible answer to Kannada/Kanglish
                 self.assertFalse(any("ragging" in (b.label or "").lower() for b in at.button))
                 at.button(key="quick_topic_0").click().run()
                 self.assertFalse(at.exception)
                 self.assertTrue(any("The Central Library is open" in m.value for m in at.markdown))
 
-                at.radio(key="chat_reply_lang").set_value("Kannada")
-                at.button(key="quick_topic_0").click().run()
+                at.radio(key="chat_reply_lang").set_value("Kannada").run()
                 self.assertFalse(at.exception)
+                self.assertTrue(any("ಗ್ರಂಥಾಲಯದ ಸಮಯ" in m.value for m in at.markdown))
                 self.assertTrue(any("ಕೇಂದ್ರ ಗ್ರಂಥಾಲಯವು" in m.value for m in at.markdown))
+
+                at.radio(key="chat_reply_lang").set_value("Kanglish").run()
+                self.assertFalse(at.exception)
+                self.assertTrue(any("Central Library Monday inda" in m.value for m in at.markdown))
 
                 # Student asks out-of-scope question -> escalates to Staff
                 at.chat_input[0].set_value("What is the hostel fee?").run()
                 self.assertFalse(at.exception)
                 self.assertTrue(bool(at.warning))
 
-                # 4. Student submits bonafide request in preferred language (English)
+                # 4. Student switches to Bonafide Request; switching bon_lang radio to Kannada localizes entire UI
                 at.switch_page("app_pages/bonafide_workflow.py").run()
                 self.assertFalse(at.exception)
+                at.radio(key="bon_lang").set_value("Kannada").run()
+                self.assertFalse(at.exception)
+                self.assertTrue(any("ಹೊಸ ಬೋನಾಫೈಡ್ ಅರ್ಜಿ" in s.value for s in at.subheader))
+                at.radio(key="bon_lang").set_value("English").run()
+
                 at.text_input(key="bon_purpose").set_value("Passport verification")
                 at.button(key="submit_bonafide_btn").click().run()
                 self.assertFalse(at.exception)
@@ -471,29 +483,6 @@ class TestCollegeHelpdesk(unittest.TestCase):
                 self.assertFalse(at_staff.exception)
                 self.assertIsNone(at_staff.session_state["current_user"])
                 self.assertTrue(bool(at_staff.warning))
-
-    def test_smtp_email_notification_delivery(self) -> None:
-        with tempfile.TemporaryDirectory() as tmp:
-            test_db = Path(tmp) / "smtp_test.db"
-            db.init_db(test_db)
-            with patch("notifier.smtplib.SMTP") as mock_smtp:
-                res = notifier.send_email_notification(
-                    recipient_email="student@alvas.edu",
-                    recipient_name="Kiran",
-                    event_type="BONAFIDE_APPROVED",
-                    target_code="BON-2026-001",
-                    subject="Bonafide Approved",
-                    body="Your bonafide request is approved.",
-                    smtp_config={
-                        "host": "smtp.gmail.com",
-                        "port": "587",
-                        "user": "office@alvas.edu",
-                        "password": "app-password-demo",
-                    },
-                    db_path=test_db,
-                )
-                self.assertEqual(res["delivery_status"], "Sent via SMTP")
-                mock_smtp.return_value.__enter__.return_value.send_message.assert_called_once()
 
 
 if __name__ == "__main__":
